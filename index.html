@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QWS">
+<meta name="theme-color" content="#030a10">
+<title>QWS — Waterfall Budget System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --bg:       #030a10;
+  --sur:      #07131c;
+  --sur2:     #0a1e2a;
+  --sur3:     #0d2535;
+  --bdr:      #0e2d3d;
+  --glow:     rgba(0,229,255,0.08);
+  --cyan:     #00e5ff;
+  --cyan2:    #00bfff;
+  --ora:      #ff6b35;
+  --gold:     #ffa040;
+  --grn:      #00ff88;
+  --red:      #ff4444;
+  --pur:      #a855f7;
+  --pink:     #ff4488;
+  --txt:      #e0f7ff;
+  --dim:      #6ba3b5;
+  --mut:      #2a5a6a;
+  --mono:     'JetBrains Mono', monospace;
+  --sans:     'Space Grotesk', sans-serif;
+  --radius:   14px;
+  --tab-h:    56px;
+  --nav-h:    64px;
+}
+
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--txt); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+button { font-family: var(--sans); cursor: pointer; border: none; background: none; }
+input, select, textarea { font-family: var(--sans); }
+input::placeholder { color: var(--mut); }
+select option { background: var(--sur); color: var(--txt); }
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bdr); border-radius: 2px; }
+
+/* ═══════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════ */
+@keyframes fadeUp    { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:translateY(0) } }
+@keyframes slideUp   { from { opacity:0; transform:translateY(100%) } to { opacity:1; transform:translateY(0) } }
+@keyframes pulse     { 0%,100%{opacity:1} 50%{opacity:.3} }
+@keyframes glowPulse { 0%,100%{box-shadow:0 0 8px rgba(0,229,255,.15)} 50%{box-shadow:0 0 24px rgba(0,229,255,.4)} }
+@keyframes wave      { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+@keyframes toastIn   { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+@keyframes spin      { to{transform:rotate(360deg)} }
+@keyframes dropFill  { from{height:0} to{height:var(--fill-h)} }
+
+/* ═══════════════════════════════════════════
+   APP SHELL
+═══════════════════════════════════════════ */
+#app { display:flex; flex-direction:column; height:100dvh; max-width:480px; margin:0 auto; position:relative; }
+
+/* ── HEADER ── */
+.hdr {
+  height: var(--tab-h);
+  background: rgba(7,19,28,.97);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--glow);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 100;
+}
+.hdr-logo { display:flex; align-items:center; gap:10px; }
+.hdr-icon {
+  width:34px; height:34px; border-radius:10px;
+  background: linear-gradient(135deg, #00bfff 0%, #004488 100%);
+  display:flex; align-items:center; justify-content:center;
+  font-size:17px; animation: glowPulse 3s ease-in-out infinite;
+}
+.hdr-name { font-family:var(--mono); font-size:16px; font-weight:700; color:var(--cyan); letter-spacing:3px; }
+.hdr-sub  { font-size:8px; color:var(--mut); letter-spacing:2px; margin-top:-2px; font-family:var(--mono); }
+.hdr-right { display:flex; align-items:center; gap:8px; }
+
+/* ── TABS ── */
+.tabs {
+  display:flex;
+  background: var(--sur);
+  border-bottom: 1px solid var(--glow);
+  flex-shrink: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tabs::-webkit-scrollbar { display:none; }
+.tab-btn {
+  flex:1; min-width:60px; padding:11px 4px;
+  background:none; border:none; border-bottom:2px solid transparent;
+  color:var(--mut); font-family:var(--mono); font-size:8px;
+  letter-spacing:1.2px; text-transform:uppercase; cursor:pointer;
+  transition:all .2s; white-space:nowrap; display:flex;
+  flex-direction:column; align-items:center; gap:3px;
+}
+.tab-btn .ti { font-size:14px; }
+.tab-btn.active { color:var(--cyan); border-bottom-color:var(--cyan); }
+
+/* ── PAGES ── */
+.pages { flex:1; overflow:hidden; position:relative; }
+.page {
+  position:absolute; inset:0; overflow-y:auto; overflow-x:hidden;
+  padding:14px 14px 90px;
+  display:none;
+  -webkit-overflow-scrolling: touch;
+}
+.page.active { display:block; animation:fadeUp .25s ease; }
+.page::-webkit-scrollbar { display:none; }
+
+/* ── BOTTOM NAV ── */
+.nav {
+  height: var(--nav-h);
+  background: rgba(7,19,28,.97);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--glow);
+  display:flex; align-items:center; justify-content:space-around;
+  flex-shrink:0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.nav-btn {
+  flex:1; display:flex; flex-direction:column; align-items:center;
+  gap:3px; padding:8px 4px; color:var(--mut);
+  font-size:9px; font-family:var(--mono); letter-spacing:.8px;
+  text-transform:uppercase; transition:color .2s;
+}
+.nav-btn .ni { font-size:20px; transition:transform .2s; }
+.nav-btn.active { color:var(--cyan); }
+.nav-btn.active .ni { transform:scale(1.1); }
+
+/* ═══════════════════════════════════════════
+   COMMON COMPONENTS
+═══════════════════════════════════════════ */
+
+/* SECTION LABEL */
+.sec-lbl { font-size:9px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:12px; font-family:var(--mono); }
+
+/* BADGES */
+.badge { display:inline-flex; align-items:center; gap:3px; padding:3px 8px; border-radius:20px; font-size:8px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; font-family:var(--mono); white-space:nowrap; }
+.b-cy  { background:rgba(0,229,255,.08); color:var(--cyan); border:1px solid rgba(0,229,255,.2); }
+.b-or  { background:rgba(255,107,53,.08); color:var(--ora); border:1px solid rgba(255,107,53,.2); }
+.b-rd  { background:rgba(255,68,68,.08); color:var(--red); border:1px solid rgba(255,68,68,.2); animation:pulse 1.5s infinite; }
+.b-gn  { background:rgba(0,255,136,.08); color:var(--grn); border:1px solid rgba(0,255,136,.2); }
+.b-pu  { background:rgba(168,85,247,.08); color:var(--pur); border:1px solid rgba(168,85,247,.2); }
+.b-dm  { background:var(--sur2); color:var(--dim); border:1px solid var(--bdr); }
+
+/* CARD */
+.card {
+  background:var(--sur); border:1px solid var(--bdr);
+  border-radius:var(--radius); margin-bottom:12px; overflow:hidden;
+  transition:border-color .2s;
+}
+.card.blocked { border-color:rgba(255,68,68,.25); }
+
+/* INFO BOXES */
+.info-box { border-radius:10px; padding:11px 12px; margin-top:8px; font-size:11px; line-height:1.6; }
+.blk-box  { background:rgba(26,5,5,.9); border:1px solid rgba(255,68,68,.2); color:#ff6666; }
+.warn-box { background:rgba(20,8,0,.9); border:1px solid rgba(255,107,53,.2); }
+.next-box { background:var(--sur2); border:1px solid var(--bdr); }
+.next-lbl { font-size:9px; color:var(--mut); font-family:var(--mono); }
+.next-dt  { color:var(--cyan); font-size:12px; font-weight:600; margin-top:3px; font-family:var(--mono); }
+
+/* CHIPS ROW */
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.chip  { padding:4px 9px; border-radius:8px; font-size:9px; font-weight:600; font-family:var(--mono); }
+
+/* EMPTY STATE */
+.empty { background:var(--sur); border:1px dashed var(--bdr); border-radius:var(--radius); padding:48px 20px; text-align:center; }
+.empty-ic  { font-size:36px; opacity:.2; margin-bottom:12px; }
+.empty-ttl { font-size:15px; font-weight:700; color:var(--txt); margin-bottom:8px; }
+.empty-tx  { font-size:12px; color:var(--dim); line-height:1.7; }
+
+/* DIVIDER */
+.divider { height:1px; background:var(--bdr); margin:16px 0; }
+
+/* ═══════════════════════════════════════════
+   BALANCE CARD
+═══════════════════════════════════════════ */
+.bal-card {
+  background:var(--sur); border:1px solid var(--glow);
+  border-radius:var(--radius); padding:14px; margin-bottom:14px;
+  cursor:pointer; transition:border-color .2s;
+}
+.bal-card:active { border-color:rgba(0,229,255,.3); }
+.bal-top { display:flex; justify-content:space-between; align-items:flex-start; }
+.bal-lbl { font-size:9px; color:var(--mut); letter-spacing:2px; text-transform:uppercase; font-family:var(--mono); margin-bottom:3px; }
+.bal-amt { font-size:26px; font-weight:700; color:var(--txt); letter-spacing:-1px; }
+.bal-right { display:flex; align-items:center; gap:8px; }
+.drops-badge {
+  display:flex; align-items:center; gap:5px; padding:5px 9px;
+  background:rgba(0,229,255,.07); border:1px solid rgba(0,229,255,.15);
+  border-radius:20px;
+}
+.drops-num { font-family:var(--mono); font-size:13px; font-weight:700; }
+.bal-bar-wrap { margin-top:12px; }
+.bal-track { height:6px; background:var(--sur2); border-radius:3px; overflow:hidden; }
+.bal-fill  { height:100%; border-radius:3px; transition:width .6s ease; }
+.bal-stats { display:flex; justify-content:space-between; margin-top:6px; }
+.bal-stat  { font-size:10px; color:var(--dim); font-family:var(--mono); }
+.badge-row { display:flex; align-items:center; gap:7px; margin-top:11px; padding-top:11px; border-top:1px solid var(--bdr); }
+.badge-name { font-size:13px; font-weight:700; }
+.badge-next { font-size:10px; color:var(--mut); margin-left:auto; font-family:var(--mono); }
+
+/* ═══════════════════════════════════════════
+   STREAM CARDS
+═══════════════════════════════════════════ */
+.sc-head {
+  padding:14px; display:flex; justify-content:space-between;
+  align-items:flex-start; cursor:pointer; user-select:none;
+  -webkit-user-select:none;
+}
+.sc-left { flex:1; min-width:0; margin-right:10px; }
+.sc-name-row { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+.sc-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.sc-name { font-size:15px; font-weight:700; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sc-meta { font-size:11px; color:var(--dim); margin-left:17px; font-family:var(--mono); }
+.sc-badges { display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.sc-chev { color:var(--mut); font-size:16px; transition:transform .2s; flex-shrink:0; }
+.sc-chev.open { transform:rotate(180deg); }
+
+.sc-body { padding:0 14px 14px; display:none; }
+.sc-body.open { display:block; }
+
+/* CUP COUNT */
+.cup-count-lbl { font-size:9px; color:var(--mut); margin-bottom:6px; font-family:var(--mono); }
+.cups-scroll { display:flex; gap:8px; overflow-x:auto; padding:4px 0 10px; -webkit-overflow-scrolling:touch; }
+.cups-scroll::-webkit-scrollbar { display:none; }
+.cup-item { display:flex; align-items:flex-end; flex-shrink:0; }
+.cup-arrow { color:rgba(0,229,255,.12); font-size:13px; margin:0 2px 42px; align-self:center; }
+
+/* CUP VISUAL */
+.cup-wrap { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.cup-body {
+  width:52px; height:78px; position:relative; overflow:hidden;
+  border-radius:2px 2px 10px 10px;
+  background: var(--bg);
+  clip-path: polygon(6px 0%, calc(100% - 6px) 0%, 100% 100%, 0% 100%);
+  border:2px solid var(--bdr); transition:border-color .3s, box-shadow .3s;
+}
+.cup-body.closed { border-color:var(--cyan); box-shadow:0 0 14px rgba(0,229,255,.25); }
+.cup-body.open-c  { border-color:var(--ora); box-shadow:0 0 10px rgba(255,107,53,.18); }
+.cup-fill {
+  position:absolute; bottom:0; left:0; right:0;
+  border-radius:0 0 8px 8px;
+  transition:height .7s cubic-bezier(.4,0,.2,1);
+}
+.cup-fill.f-closed { background:linear-gradient(180deg,#00e5ff,#006699); }
+.cup-fill.f-open   { background:linear-gradient(180deg,rgba(0,191,255,.7),#0088bb); }
+.cup-fill.f-empty  { background:transparent; }
+.cup-wave {
+  position:absolute; top:-3px; left:0; width:200%; height:6px;
+  background:rgba(255,255,255,.18); border-radius:50%;
+  animation:wave 2s linear infinite;
+}
+.cup-grid-line { position:absolute; left:0; right:0; height:1px; background:rgba(0,200,255,.06); }
+.cup-lock { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:14px; z-index:2; }
+.cup-pct  { position:absolute; bottom:3px; left:0; right:0; text-align:center; font-size:8px; color:rgba(255,255,255,.85); font-weight:700; z-index:2; font-family:var(--mono); }
+.cup-rim { width:52px; height:4px; border-radius:2px; border:2px solid var(--bdr); margin-top:-2px; transition:all .3s; }
+.cup-rim.r-closed { border-color:var(--cyan); background:rgba(0,229,255,.1); }
+.cup-rim.r-open   { border-color:var(--ora); }
+.cup-date { font-size:8px; color:var(--dim); text-align:center; font-family:var(--mono); }
+.cup-alloc{ font-size:7px; color:var(--mut); text-align:center; margin-top:1px; font-family:var(--mono); }
+.cup-status{ font-size:7px; padding:2px 5px; border-radius:4px; font-weight:700; letter-spacing:.8px; text-align:center; font-family:var(--mono); }
+.cs-cl { background:rgba(0,229,255,.12); color:var(--cyan); border:1px solid rgba(0,229,255,.25); }
+.cs-op { background:rgba(255,107,53,.12); color:var(--ora); border:1px solid rgba(255,107,53,.25); }
+.cs-wt { background:var(--sur2); color:var(--mut); border:1px solid var(--bdr); }
+
+/* STREAM ACTIONS */
+.sc-actions { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+.sa-btn { padding:9px 12px; border-radius:10px; font-size:11px; font-weight:600; cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:5px; }
+.sa-btn:active { transform:scale(.95); }
+.sa-exp  { background:linear-gradient(135deg,#ff8c00,#cc5500); color:#fff; }
+.sa-dis  { background:linear-gradient(135deg,#00bfff,#0066bb); color:#fff; }
+.sa-edt  { background:var(--sur2); color:var(--dim); border:1px solid var(--bdr); }
+.sa-del  { background:rgba(170,0,0,.8); color:#fff; }
+
+/* PENDING UNACCOUNTED */
+.pend-box { background:rgba(20,8,0,.9); border:1px solid rgba(255,107,53,.2); border-radius:10px; padding:11px 12px; margin-top:8px; }
+.pend-ttl { color:var(--gold); font-size:10px; font-weight:700; margin-bottom:5px; font-family:var(--mono); }
+.pend-item{ color:rgba(204,96,48,.9); font-size:10px; margin-bottom:2px; font-family:var(--mono); }
+
+/* ═══════════════════════════════════════════
+   EXPENSES LIST
+═══════════════════════════════════════════ */
+.exp-item { background:var(--sur); border:1px solid var(--bdr); border-radius:12px; padding:12px; margin-bottom:8px; }
+.exp-top  { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.exp-date { font-size:12px; color:var(--txt); font-weight:600; }
+.exp-cat  { display:inline-block; padding:2px 8px; border-radius:6px; font-size:9px; font-weight:700; margin-top:3px; font-family:var(--mono); }
+.exp-stream{ font-size:10px; margin-top:3px; font-family:var(--mono); }
+.exp-note { font-size:10px; color:var(--dim); margin-top:3px; }
+.exp-amt  { font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold); white-space:nowrap; }
+.exp-del  { padding:4px 8px; border-radius:6px; border:1px solid rgba(255,68,68,.2); color:var(--red); font-size:11px; cursor:pointer; background:none; transition:all .15s; flex-shrink:0; }
+.exp-del:active { background:rgba(255,68,68,.1); }
+
+/* ═══════════════════════════════════════════
+   SCHEDULE
+═══════════════════════════════════════════ */
+.sched-day { margin-bottom:16px; }
+.sched-day-lbl { font-size:11px; color:var(--dim); margin-bottom:7px; font-family:var(--mono); }
+.sched-day-lbl.today { color:var(--cyan); font-weight:700; }
+.sched-item {
+  background:var(--sur); border:1px solid var(--bdr); border-radius:10px;
+  padding:11px 13px; margin-bottom:6px; display:flex;
+  justify-content:space-between; align-items:center; gap:8px;
+  transition:border-color .2s;
+}
+.sched-name { font-size:13px; font-weight:600; color:var(--txt); }
+.sched-sub  { font-size:10px; color:var(--dim); margin-top:2px; font-family:var(--mono); }
+
+/* ═══════════════════════════════════════════
+   INSIGHTS
+═══════════════════════════════════════════ */
+.ins-card { background:var(--sur); border:1px solid var(--bdr); border-radius:var(--radius); padding:16px; margin-bottom:14px; }
+.ins-ttl  { font-size:11px; font-weight:700; color:var(--cyan); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:14px; font-family:var(--mono); }
+
+/* donut */
+.donut-wrap { display:flex; align-items:center; gap:18px; margin-bottom:14px; }
+.donut-legend { flex:1; display:flex; flex-direction:column; gap:5px; min-width:0; }
+.leg-row { display:flex; align-items:center; gap:7px; }
+.leg-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.leg-lbl { font-size:10px; color:var(--dim); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.leg-pct { font-size:10px; color:var(--txt); font-weight:700; font-family:var(--mono); }
+
+/* top cat */
+.top-cat-box { border-radius:10px; padding:11px 13px; display:flex; align-items:center; gap:11px; margin-bottom:4px; }
+.top-cat-ico { font-size:22px; }
+.top-cat-lbl { font-size:10px; font-weight:700; margin-bottom:2px; }
+.top-cat-val { font-size:13px; color:var(--txt); }
+
+/* bar chart */
+.bar-row    { display:flex; align-items:center; gap:8px; margin-bottom:9px; }
+.bar-lbl    { font-size:9px; color:var(--dim); width:85px; flex-shrink:0; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono); }
+.bar-track  { flex:1; background:var(--bg); border-radius:4px; height:20px; overflow:hidden; }
+.bar-fill   { height:100%; border-radius:4px; display:flex; align-items:center; padding-left:7px; font-size:8px; color:rgba(255,255,255,.8); font-weight:700; min-width:2px; transition:width .8s ease; font-family:var(--mono); }
+.bar-amt    { font-size:9px; color:var(--txt); width:65px; flex-shrink:0; text-align:right; font-family:var(--mono); }
+
+/* blocking freq */
+.freq-row   { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--sur2); gap:10px; }
+.freq-left  { flex:1; min-width:0; }
+.freq-name-row { display:flex; align-items:center; gap:6px; margin-bottom:5px; }
+.freq-bar   { height:8px; background:var(--sur2); border-radius:4px; overflow:hidden; margin-top:4px; }
+.freq-fill  { height:100%; border-radius:4px; transition:width .8s ease; }
+.freq-right { text-align:right; flex-shrink:0; }
+.freq-pct   { font-family:var(--mono); font-size:15px; font-weight:700; }
+.freq-sub   { font-size:8px; color:var(--mut); font-family:var(--mono); }
+
+/* rec cards */
+.rec-card { border-radius:11px; padding:13px; margin-bottom:10px; }
+.rc-warn  { background:rgba(26,13,0,.9); border:1px solid rgba(255,140,0,.2); }
+.rc-good  { background:rgba(0,26,13,.9); border:1px solid rgba(0,255,136,.2); }
+.rc-info  { background:rgba(0,8,26,.9); border:1px solid rgba(0,229,255,.15); }
+.rc-blk   { background:rgba(26,0,5,.9); border:1px solid rgba(255,68,68,.2); }
+.rec-ico  { font-size:20px; margin-bottom:7px; }
+.rec-head { font-size:12px; font-weight:700; margin-bottom:5px; }
+.rec-body { font-size:11px; line-height:1.65; color:var(--dim); }
+.rc-warn .rec-head { color:var(--gold); }
+.rc-good .rec-head { color:var(--grn); }
+.rc-info .rec-head { color:var(--cyan); }
+.rc-blk  .rec-head { color:var(--red); }
+
+/* ═══════════════════════════════════════════
+   SETTINGS
+═══════════════════════════════════════════ */
+.set-card { background:var(--sur); border:1px solid var(--bdr); border-radius:var(--radius); padding:16px; margin-bottom:12px; }
+.set-ttl  { font-size:10px; font-weight:700; color:var(--cyan); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:12px; font-family:var(--mono); }
+.set-row  { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--sur2); }
+.set-row:last-child { border-bottom:none; }
+.set-k    { font-size:11px; color:var(--dim); }
+.set-v    { font-size:11px; color:var(--txt); font-family:var(--mono); text-align:right; }
+
+/* Excel export buttons */
+.xl-btns  { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+.xl-btn   { flex:1; min-width:120px; padding:11px; border-radius:10px; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
+.xl-btn:active { transform:scale(.97); }
+.xl-exp   { background:linear-gradient(135deg,#1a7a4a,#0d5c38); color:#7fff9e; border:1px solid rgba(0,255,136,.2); }
+.xl-imp   { background:linear-gradient(135deg,#1a4a7a,#0d3a5c); color:#7fd4ff; border:1px solid rgba(0,229,255,.2); }
+.xl-tmpl  { background:linear-gradient(135deg,#4a3a1a,#3a2a0d); color:#ffdc7f; border:1px solid rgba(255,160,64,.2); }
+.dng-card { background:rgba(13,5,5,.9); border:1px solid rgba(255,68,68,.15); border-radius:var(--radius); padding:16px; }
+.dng-ttl  { font-size:10px; font-weight:700; color:var(--red); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:12px; font-family:var(--mono); }
+
+/* ═══════════════════════════════════════════
+   FORMS (shared)
+═══════════════════════════════════════════ */
+.field { margin-bottom:12px; position:relative; }
+.fl { display:block; font-size:9px; color:var(--dim); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:5px; font-family:var(--mono); }
+.fi {
+  width:100%; background:var(--bg); border:1px solid var(--bdr);
+  border-radius:10px; color:var(--txt); padding:12px 13px;
+  font-family:var(--sans); font-size:14px; outline:none;
+  transition:border-color .2s; -webkit-appearance:none; appearance:none;
+}
+.fi:focus { border-color:var(--cyan); }
+.fsel {
+  width:100%; background:var(--bg); border:1px solid var(--bdr);
+  border-radius:10px; color:var(--txt); padding:12px 13px;
+  font-family:var(--sans); font-size:14px; outline:none;
+  -webkit-appearance:none; appearance:none; cursor:pointer;
+}
+.fsel:focus { border-color:var(--cyan); }
+.ftog {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 13px; background:var(--bg); border:1px solid var(--bdr);
+  border-radius:10px; cursor:pointer; user-select:none; -webkit-user-select:none;
+}
+.ftog-lbl { font-size:13px; color:var(--dim); }
+.sw { width:40px; height:22px; background:var(--bdr); border-radius:11px; position:relative; transition:background .2s; flex-shrink:0; }
+.sw.on { background:var(--cyan); }
+.sw-dot { position:absolute; top:2px; left:2px; width:18px; height:18px; background:#fff; border-radius:50%; transition:left .2s; }
+.sw.on .sw-dot { left:20px; }
+.freq-btns { display:flex; gap:6px; margin-top:8px; }
+.freq-btn {
+  flex:1; padding:10px; border-radius:10px; background:var(--bg);
+  border:1px solid var(--bdr); color:var(--dim); font-family:var(--sans);
+  font-size:12px; cursor:pointer; text-align:center; transition:all .15s;
+}
+.freq-btn.sel { border-color:var(--cyan); color:var(--cyan); background:rgba(0,229,255,.08); }
+.col-row { display:flex; gap:8px; margin-top:4px; flex-wrap:wrap; }
+.col-dot { width:30px; height:30px; border-radius:50%; cursor:pointer; border:2px solid transparent; transition:all .15s; display:flex; align-items:center; justify-content:center; font-size:12px; }
+.col-dot.sel { border-color:#fff; transform:scale(1.18); }
+.cat-scroll { display:flex; gap:7px; overflow-x:auto; padding:4px 0 8px; -webkit-overflow-scrolling:touch; }
+.cat-scroll::-webkit-scrollbar { display:none; }
+.cat-chip {
+  display:flex; align-items:center; gap:5px; padding:8px 11px;
+  background:var(--bg); border:1px solid var(--bdr); border-radius:10px;
+  cursor:pointer; white-space:nowrap; font-size:11px; color:var(--dim);
+  transition:all .15s; flex-shrink:0;
+}
+.cat-chip.sel { font-weight:600; }
+.m-acts { display:flex; gap:8px; margin-top:16px; }
+.mb { flex:1; padding:13px; border-radius:11px; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; text-align:center; border:none; }
+.mb:active { transform:scale(.97); }
+.mb-can { background:var(--sur2); color:var(--dim); border:1px solid var(--bdr); }
+.mb-pri { background:linear-gradient(135deg,#00bfff,#0066bb); color:#fff; flex:2; }
+.mb-ora { background:linear-gradient(135deg,#ff8c00,#cc5500); color:#fff; flex:2; }
+.mb-pur { background:linear-gradient(135deg,#a855f7,#7c3aed); color:#fff; flex:2; }
+.mb-red { background:linear-gradient(135deg,#ff3333,#aa0000); color:#fff; flex:2; }
+.mb-grn { background:linear-gradient(135deg,#00c866,#007a3d); color:#fff; flex:2; }
+.mb-full { width:100%; margin-top:8px; }
+
+/* ═══════════════════════════════════════════
+   MODAL OVERLAY + SHEET
+═══════════════════════════════════════════ */
+.overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.88);
+  display:none; align-items:flex-end; justify-content:center;
+  z-index:500; backdrop-filter:blur(8px);
+}
+.overlay.open { display:flex; }
+.sheet {
+  background:var(--sur); border:1px solid rgba(0,229,255,.1);
+  border-radius:22px 22px 0 0; padding:18px 16px;
+  padding-bottom:max(40px, env(safe-area-inset-bottom, 40px));
+  width:100%; max-width:480px; max-height:90dvh;
+  overflow-y:auto; animation:slideUp .3s cubic-bezier(.4,0,.2,1);
+}
+.sheet::-webkit-scrollbar { display:none; }
+.sh-handle { width:34px; height:4px; background:var(--bdr); border-radius:2px; margin:0 auto 18px; }
+.sh-ttl { font-size:16px; font-weight:700; color:var(--txt); margin-bottom:6px; }
+.sh-desc{ font-size:12px; color:var(--dim); line-height:1.7; margin-bottom:14px; }
+.sh-hint{ background:var(--bg); border:1px solid var(--glow); border-radius:9px; padding:10px 12px; margin-bottom:12px; font-size:10px; color:var(--dim); line-height:1.7; font-family:var(--mono); }
+.m-sec  { font-size:9px; color:var(--mut); letter-spacing:1.5px; text-transform:uppercase; margin:14px 0 8px; padding-bottom:5px; border-bottom:1px solid var(--bdr); font-family:var(--mono); }
+
+/* ═══════════════════════════════════════════
+   CONFIRM DELETE SHEET
+═══════════════════════════════════════════ */
+.confirm-box { background:var(--sur2); border-radius:10px; padding:13px; margin-bottom:16px; display:flex; align-items:center; gap:9px; }
+.confirm-warn { color:rgba(255,136,136,.9); font-size:12px; line-height:1.7; margin-bottom:16px; }
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+.toast {
+  position:fixed; bottom:86px; left:50%; transform:translateX(-50%);
+  padding:10px 18px; border-radius:11px; font-size:11px;
+  font-family:var(--mono); z-index:1000; animation:toastIn .3s ease;
+  box-shadow:0 6px 28px rgba(0,0,0,.7); white-space:nowrap;
+  max-width:90vw; text-align:center; pointer-events:none;
+}
+.t-ok { background:rgba(5,26,13,.95); border:1px solid rgba(0,255,136,.25); color:var(--grn); }
+.t-er { background:rgba(26,5,5,.95); border:1px solid rgba(255,68,68,.25); color:var(--red); }
+.t-wa { background:rgba(20,14,0,.95); border:1px solid rgba(255,160,64,.25); color:var(--gold); }
+
+/* ═══════════════════════════════════════════
+   FAB
+═══════════════════════════════════════════ */
+.fab {
+  position:fixed; bottom:80px; right:16px; z-index:300;
+  width:52px; height:52px; border-radius:50%;
+  background:linear-gradient(135deg,#00bfff,#0066bb);
+  box-shadow:0 4px 20px rgba(0,191,255,.35);
+  display:flex; align-items:center; justify-content:center;
+  font-size:26px; color:#fff; cursor:pointer; border:none;
+  transition:all .15s;
+}
+.fab:active { transform:scale(.91); }
+
+/* ═══════════════════════════════════════════
+   LOADING
+═══════════════════════════════════════════ */
+.loader { display:flex; align-items:center; justify-content:center; padding:40px; }
+.spinner { width:28px; height:28px; border:2px solid var(--bdr); border-top-color:var(--cyan); border-radius:50%; animation:spin .7s linear infinite; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-logo">
+      <div class="hdr-icon">◎</div>
+      <div>
+        <div class="hdr-name">QWS</div>
+        <div class="hdr-sub">Waterfall System</div>
+      </div>
+    </div>
+    <div class="hdr-right" id="hdr-right"></div>
+  </div>
+
+  <!-- TAB BAR -->
+  <div class="tabs" id="tabs">
+    <button class="tab-btn active" onclick="goTab('streams')"  data-tab="streams"><span class="ti">💧</span>Streams</button>
+    <button class="tab-btn"        onclick="goTab('expenses')" data-tab="expenses"><span class="ti">🧾</span>Expenses</button>
+    <button class="tab-btn"        onclick="goTab('schedule')" data-tab="schedule"><span class="ti">📅</span>Schedule</button>
+    <button class="tab-btn"        onclick="goTab('insights')" data-tab="insights"><span class="ti">📊</span>Insights</button>
+    <button class="tab-btn"        onclick="goTab('settings')" data-tab="settings"><span class="ti">⚙️</span>Settings</button>
+  </div>
+
+  <!-- PAGES -->
+  <div class="pages">
+    <div class="page active" id="pg-streams"><div id="streams-content"></div></div>
+    <div class="page"        id="pg-expenses"><div id="expenses-content"></div></div>
+    <div class="page"        id="pg-schedule"><div id="schedule-content"></div></div>
+    <div class="page"        id="pg-insights"><div id="insights-content"></div></div>
+    <div class="page"        id="pg-settings"><div id="settings-content"></div></div>
+  </div>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="fabAction()">+</button>
+
+<!-- MODAL OVERLAY -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="sheet" id="sheet" onclick="event.stopPropagation()"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast t-ok" id="toast" style="display:none"></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════
+const STREAM_COLORS = [
+  {bg:'#00e5ff',dk:'#004466'}, {bg:'#ff6b35',dk:'#661a00'},
+  {bg:'#a855f7',dk:'#3b0066'}, {bg:'#00ff88',dk:'#004422'},
+  {bg:'#ffa040',dk:'#664400'}, {bg:'#ff4488',dk:'#660033'},
+];
+
+const CATEGORIES = [
+  {name:'Food & Groceries', icon:'🛒', color:'#00e5ff'},
+  {name:'Transport',        icon:'🚗', color:'#a855f7'},
+  {name:'Fuel',             icon:'⛽', color:'#ff6b35'},
+  {name:'Utilities',        icon:'💡', color:'#ffa040'},
+  {name:'Rent / Housing',   icon:'🏠', color:'#00ff88'},
+  {name:'Healthcare',       icon:'💊', color:'#ff4488'},
+  {name:'Education',        icon:'📚', color:'#00bfff'},
+  {name:'Entertainment',    icon:'🎬', color:'#c084fc'},
+  {name:'Clothing',         icon:'👕', color:'#fb923c'},
+  {name:'Dining Out',       icon:'🍽️', color:'#f472b6'},
+  {name:'Mobile / Airtime', icon:'📱', color:'#34d399'},
+  {name:'Savings',          icon:'💰', color:'#fbbf24'},
+  {name:'Business',         icon:'💼', color:'#60a5fa'},
+  {name:'Family Support',   icon:'👨‍👩‍👧', color:'#a78bfa'},
+  {name:'Personal Care',    icon:'🧴', color:'#f9a8d4'},
+  {name:'Other',            icon:'📌', color:'#94a3b8'},
+];
+
+const BADGES = [
+  {name:'Seedling',    dropsRequired:0,   icon:'🌱', color:'#6ba3b5'},
+  {name:'Sprout',      dropsRequired:10,  icon:'🌿', color:'#34d399'},
+  {name:'Stream',      dropsRequired:25,  icon:'💧', color:'#00bfff'},
+  {name:'Current',     dropsRequired:50,  icon:'🌊', color:'#00e5ff'},
+  {name:'River',       dropsRequired:100, icon:'🏞️', color:'#a855f7'},
+  {name:'Waterfall',   dropsRequired:250, icon:'🌊', color:'#ffa040'},
+  {name:'Ocean',       dropsRequired:500, icon:'🌐', color:'#fbbf24'},
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let S = {
+  streams: [],
+  expenses: [],
+  currency: 'GHC',
+  accountBalance: 0,
+  apiKey: '',
+  apiEndpoint: '',
+};
+let expandedStreams = new Set();
+let activeTab = 'streams';
+let pendingDeleteId = null;
+
+function save() {
+  try { localStorage.setItem('qws4', JSON.stringify(S)); } catch(e) {}
+}
+function load() {
+  try {
+    const d = localStorage.getItem('qws4');
+    if (d) S = {...S, ...JSON.parse(d)};
+    // ensure arrays
+    if (!S.streams)  S.streams  = [];
+    if (!S.expenses) S.expenses = [];
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+function fmt(n)     { return Number(n||0).toFixed(2); }
+function fmtShort(n) {
+  n = Number(n||0);
+  if (n >= 1000000) return (n/1000000).toFixed(1)+'M';
+  if (n >= 1000)    return (n/1000).toFixed(1)+'K';
+  return n.toFixed(0);
+}
+function fmtDate(d) {
+  if (!d) return '';
+  try {
+    return new Date(d+'T12:00:00').toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  } catch(e) { return d; }
+}
+function fmtDateShort(d) {
+  if (!d) return '';
+  try { return new Date(d+'T12:00:00').toLocaleDateString('en',{month:'short',day:'numeric'}); }
+  catch(e) { return d; }
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function getCol(s)  { return STREAM_COLORS[s.colorIdx||0] || STREAM_COLORS[0]; }
+function getCat(name) { return CATEGORIES.find(c=>c.name===name) || CATEGORIES[CATEGORIES.length-1]; }
+function freqLabel(s) {
+  if (!s.recurring) return 'Manual';
+  return {daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[s.freq] || s.freq;
+}
+function getCurrentBadge(drops) {
+  let b = BADGES[0];
+  for (const badge of BADGES) { if (drops >= badge.dropsRequired) b = badge; }
+  return b;
+}
+function getNextBadge(drops) {
+  return BADGES.find(b => b.dropsRequired > drops) || null;
+}
+
+// ═══════════════════════════════════════════
+// QWS ENGINE
+// ═══════════════════════════════════════════
+function getDates(stream) {
+  if (!stream.recurring) return (stream.manualDates||[]).slice().sort();
+  const today = todayStr();
+  const start = stream.startDate || today;
+  const end   = stream.endDate   || today;
+  const dates = [];
+  let cur = new Date(start+'T12:00:00');
+  const cap = new Date(end+'T12:00:00');
+  let safe = 0;
+  while (cur <= cap && safe < 1000) {
+    safe++;
+    const ds = cur.toISOString().split('T')[0];
+    if      (stream.freq === 'daily')   { dates.push(ds); cur.setDate(cur.getDate()+1); }
+    else if (stream.freq === 'weekly')  { dates.push(ds); cur.setDate(cur.getDate()+7); }
+    else if (stream.freq === 'monthly') { dates.push(ds); cur.setMonth(cur.getMonth()+1); }
+    else                                { dates.push(ds); cur.setDate(cur.getDate()+1); }
+  }
+  return dates;
+}
+
+function engine(stream) {
+  const dates = getDates(stream);
+  const cups  = dates.map(d => ({date:d, disbursed:stream.amount, allocated:0, status:'OPEN'}));
+  const exps  = S.expenses
+    .filter(e => e.streamId === stream.id)
+    .sort((a,b) => new Date(a.ts)-new Date(b.ts));
+  for (const exp of exps) {
+    let rem = exp.amount;
+    for (const cup of cups) {
+      if (rem <= 0) break;
+      if (cup.allocated >= cup.disbursed) continue;
+      const fill = Math.min(rem, cup.disbursed - cup.allocated);
+      cup.allocated += fill;
+      rem -= fill;
+    }
+  }
+  for (const cup of cups) cup.status = cup.allocated >= cup.disbursed ? 'CLOSED' : 'OPEN';
+  return cups;
+}
+
+function openCups(cups)  { return cups.filter(c => c.status !== 'CLOSED'); }
+function isBlocked(cups) { return openCups(cups).length >= 3; }
+
+function nextDate(stream) {
+  if (!stream.recurring) return null;
+  const today = new Date(todayStr()+'T12:00:00');
+  const endD  = stream.endDate ? new Date(stream.endDate+'T12:00:00') : null;
+  if (endD && today > endD) return null;
+  let cur = new Date(stream.startDate+'T12:00:00');
+  let safe = 0;
+  while (cur <= today && safe < 2000) {
+    safe++;
+    if      (stream.freq === 'daily')   cur.setDate(cur.getDate()+1);
+    else if (stream.freq === 'weekly')  cur.setDate(cur.getDate()+7);
+    else if (stream.freq === 'monthly') cur.setMonth(cur.getMonth()+1);
+    else                                cur.setDate(cur.getDate()+1);
+  }
+  if (endD && cur > endD) return null;
+  return cur.toISOString().split('T')[0];
+}
+
+// ═══════════════════════════════════════════
+// ANALYTICS
+// ═══════════════════════════════════════════
+function getCatBreakdown() {
+  const map = {};
+  S.expenses.forEach(e => {
+    const cat = e.cat || 'Other';
+    map[cat] = (map[cat]||0) + e.amount;
+  });
+  return Object.entries(map).sort((a,b) => b[1]-a[1]);
+}
+function getTotalSpent() { return S.expenses.reduce((s,e)=>s+e.amount,0); }
+function getMonthlyAvg() {
+  if (!S.expenses.length) return 0;
+  const dates = S.expenses.map(e=>new Date(e.ts).getTime());
+  const months = Math.max(1,(Math.max(...dates)-Math.min(...dates))/(1000*60*60*24*30));
+  return getTotalSpent()/months;
+}
+function getTotalDisbursed() {
+  return S.streams.reduce((sum,s) => {
+    const cups = engine(s);
+    return sum + cups.reduce((a,c)=>a+c.disbursed,0);
+  }, 0);
+}
+function getBlockingFreq() {
+  return S.streams.map(st => {
+    const cups = engine(st);
+    const total = cups.length;
+    let blocked = 0;
+    for (let i=2; i<total; i++) {
+      const prevOpen = cups.slice(0,i).filter(c=>c.status!=='CLOSED').length;
+      if (prevOpen >= 3) blocked++;
+    }
+    return {
+      id:st.id, name:st.name, color:getCol(st).bg,
+      totalCups:total, blockedCount:blocked,
+      pct:total>0?Math.round((blocked/total)*100):0,
+      currentlyBlocked:isBlocked(cups),
+    };
+  });
+}
+function buildRecs() {
+  const recs = [];
+  const bd = getCatBreakdown();
+  const total = getTotalSpent();
+  const bf = getBlockingFreq();
+  if (!total) {
+    return [{type:'info',ico:'👋',head:'Welcome, Frederick!',body:'Start logging expenses to see personalised recommendations here.'}];
+  }
+  if (bd.length) {
+    const [name,val] = bd[0];
+    const pct = Math.round((val/total)*100);
+    const c = getCat(name);
+    if (pct>40) recs.push({type:'warn',ico:c.icon,head:`${name} is your biggest expense`,body:`Frederick, ${pct}% of your total spend (${S.currency} ${fmt(val)}) goes to ${name}. Consider a cap on this category.`});
+    else        recs.push({type:'info',ico:c.icon,head:`Top category: ${name}`,body:`${name} is ${pct}% of your total spend at ${S.currency} ${fmt(val)}. Looking balanced.`});
+  }
+  if (!bd.find(([k])=>k.toLowerCase().includes('sav')))
+    recs.push({type:'warn',ico:'💰',head:'No savings recorded',body:`Frederick, you haven't tagged anything as Savings. Even ${S.currency} 50–100 weekly compounds significantly over time.`});
+  bf.filter(b=>b.pct>30).forEach(b =>
+    recs.push({type:'blk',ico:'⊘',head:`"${b.name}" blocks frequently`,body:`Blocked ${b.pct}% of cycles (${b.blockedCount}/${b.totalCups}). You're spending faster than reconciling — try reducing disbursement amount or logging daily.`}));
+  const curBlocked = bf.filter(b=>b.currentlyBlocked);
+  if (curBlocked.length)
+    recs.push({type:'blk',ico:'🔒',head:`${curBlocked.length} stream${curBlocked.length>1?'s':''} currently blocked`,body:`${curBlocked.map(b=>b.name).join(', ')} blocked now. Log expenses to reconcile — you may have unaccounted funds.`});
+  if (bd.length>=3) {
+    const top3pct = bd.slice(0,3).reduce((s,[,v])=>s+(v/total)*100,0);
+    if (top3pct<60) recs.push({type:'good',ico:'✅',head:'Diverse spending profile',body:`Spending spread across ${bd.length} categories. Good balance — keep monitoring essential categories.`});
+  }
+  const avg = getMonthlyAvg();
+  if (avg>0) recs.push({type:'info',ico:'📊',head:`Monthly spend: ~${S.currency} ${fmt(avg)}`,body:`Based on history, Frederick, you spend roughly ${S.currency} ${fmt(avg)} per month. Use this to size your stream amounts.`});
+  return recs;
+}
+
+// ═══════════════════════════════════════════
+// EXCEL INTEGRATION
+// ═══════════════════════════════════════════
+function exportToExcel() {
+  if (typeof XLSX === 'undefined') { toast('XLSX library not loaded','er'); return; }
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Expenses
+  const expData = [
+    ['Date','Stream','Category','Amount','Note','Timestamp'],
+    ...S.expenses.map(e => {
+      const st = S.streams.find(s=>s.id===e.streamId);
+      return [e.date, st?st.name:'Unknown', e.cat||'Other', e.amount, e.note||'', e.ts];
+    })
+  ];
+  const ws1 = XLSX.utils.aoa_to_sheet(expData);
+  ws1['!cols'] = [{wch:12},{wch:20},{wch:18},{wch:12},{wch:30},{wch:24}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Expenses');
+
+  // Sheet 2: Streams
+  const stData = [
+    ['Name','Amount','Currency','Recurring','Frequency','Start Date','End Date','Color'],
+    ...S.streams.map(s => [s.name, s.amount, S.currency, s.recurring?'Yes':'No', freqLabel(s), s.startDate||'', s.endDate||'', getCol(s).bg])
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(stData);
+  ws2['!cols'] = [{wch:20},{wch:12},{wch:10},{wch:12},{wch:12},{wch:14},{wch:14},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Streams');
+
+  // Sheet 3: Category Summary
+  const bd = getCatBreakdown();
+  const total = getTotalSpent();
+  const catData = [
+    ['Category','Total Spent',S.currency,'% of Total'],
+    ...bd.map(([name,val]) => [name, val, S.currency, ((val/total)*100).toFixed(1)+'%'])
+  ];
+  const ws3 = XLSX.utils.aoa_to_sheet(catData);
+  ws3['!cols'] = [{wch:20},{wch:14},{wch:8},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Category Summary');
+
+  // Sheet 4: Blocking Analysis
+  const bf = getBlockingFreq();
+  const bfData = [
+    ['Stream','Total Cycles','Blocked Cycles','Block %','Currently Blocked'],
+    ...bf.map(b => [b.name, b.totalCups, b.blockedCount, b.pct+'%', b.currentlyBlocked?'YES':'NO'])
+  ];
+  const ws4 = XLSX.utils.aoa_to_sheet(bfData);
+  ws4['!cols'] = [{wch:20},{wch:14},{wch:16},{wch:10},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ws4, 'Blocking Analysis');
+
+  const date = new Date().toISOString().split('T')[0];
+  XLSX.writeFile(wb, `QWS-Export-${date}.xlsx`);
+  toast('✓ Excel exported','ok');
+}
+
+function downloadTemplate() {
+  if (typeof XLSX === 'undefined') { toast('XLSX library not loaded','er'); return; }
+  const wb = XLSX.utils.book_new();
+  const tmpl = [
+    ['Date (YYYY-MM-DD)','Stream Name','Category','Amount','Note (optional)'],
+    ['2025-01-15','Weekly Groceries','Food & Groceries',250,'Shoprite weekly shop'],
+    ['2025-01-15','Transport','Transport',80,'Fuel top-up'],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(tmpl);
+  ws['!cols'] = [{wch:18},{wch:22},{wch:20},{wch:12},{wch:30}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Import Template');
+  XLSX.writeFile(wb, 'QWS-Import-Template.xlsx');
+  toast('✓ Template downloaded','ok');
+}
+
+function importFromExcel(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb   = XLSX.read(e.target.result, {type:'array'});
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1});
+      let imported = 0, skipped = 0;
+      for (let i=1; i<rows.length; i++) {
+        const row = rows[i];
+        if (!row || !row[0] || !row[3]) { skipped++; continue; }
+        const date   = String(row[0]).trim();
+        const stName = String(row[1]||'').trim();
+        const cat    = String(row[2]||'Other').trim();
+        const amt    = parseFloat(row[3]);
+        const note   = String(row[4]||'').trim();
+        if (!date || isNaN(amt) || amt<=0) { skipped++; continue; }
+        // Find or create stream
+        let st = S.streams.find(s=>s.name.toLowerCase()===stName.toLowerCase());
+        if (!st && stName) {
+          st = {
+            id:uid(), name:stName, amount:amt, colorIdx:S.streams.length%STREAM_COLORS.length,
+            recurring:false, freq:'daily', startDate:date, manualDates:[date],
+          };
+          S.streams.push(st);
+        }
+        if (!st) { skipped++; continue; }
+        S.expenses.push({id:uid(), streamId:st.id, amount:amt, date, cat, note, ts:new Date(date+'T12:00:00').toISOString()});
+        imported++;
+      }
+      save();
+      render();
+      closeModal();
+      toast(`✓ Imported ${imported} expenses${skipped?' ('+skipped+' skipped)':''}`, 'ok');
+    } catch(err) {
+      toast('Import failed: '+err.message, 'er');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ═══════════════════════════════════════════
+// RENDER — STREAMS
+// ═══════════════════════════════════════════
+function renderStreams() {
+  const drops = S.expenses.length;
+  const badge = getCurrentBadge(drops);
+  const nextBadge = getNextBadge(drops);
+  const totalDisbursed = getTotalDisbursed();
+  const remaining = S.accountBalance - totalDisbursed;
+  const balColor = remaining < 0 ? 'var(--red)' : remaining < S.accountBalance*0.2 ? 'var(--ora)' : 'var(--cyan)';
+  const balPct   = S.accountBalance > 0 ? Math.min(100,(totalDisbursed/S.accountBalance)*100) : 0;
+
+  let h = `
+  <div class="bal-card" onclick="openModal('set-balance')">
+    <div class="bal-top">
+      <div>
+        <div class="bal-lbl">Account Balance</div>
+        <div class="bal-amt">${S.currency} ${fmtShort(S.accountBalance)}</div>
+      </div>
+      <div class="bal-right">
+        <div class="drops-badge">
+          <span>💧</span>
+          <span class="drops-num" style="color:${badge.color}">${drops}</span>
+        </div>
+        <span style="color:var(--mut);font-size:18px">✎</span>
+      </div>
+    </div>
+    ${S.accountBalance>0?`
+    <div class="bal-bar-wrap">
+      <div class="bal-track"><div class="bal-fill" style="width:${balPct}%;background:${balColor}"></div></div>
+      <div class="bal-stats">
+        <span class="bal-stat">${S.currency} ${fmtShort(totalDisbursed)} disbursed</span>
+        <span class="bal-stat" style="color:${remaining<0?'var(--red)':'var(--grn)'}">${S.currency} ${fmtShort(Math.max(0,remaining))} left</span>
+      </div>
+    </div>`:''}
+    <div class="badge-row">
+      <span>${badge.icon}</span>
+      <span class="badge-name" style="color:${badge.color}">${badge.name}</span>
+      ${nextBadge?`<span class="badge-next">${nextBadge.dropsRequired-drops} drops to ${nextBadge.name}</span>`:''}
+    </div>
+  </div>`;
+
+  if (!S.streams.length) {
+    h += `<div class="empty">
+      <div class="empty-ic">💧</div>
+      <div class="empty-ttl">No streams yet, Frederick</div>
+      <div class="empty-tx">Tap <strong style="color:var(--cyan)">+</strong> to create your first disbursement stream.<br><br>A <strong style="color:var(--cyan)">Stream</strong> is a named disbursement with its own schedule and independent 3-cycle rule.</div>
+    </div>`;
+  } else {
+    S.streams.forEach(st => { h += renderStreamCard(st); });
+  }
+  document.getElementById('streams-content').innerHTML = h;
+}
+
+function renderStreamCard(st) {
+  const cups = engine(st);
+  const open = openCups(cups).length;
+  const blk  = isBlocked(cups);
+  const c    = getCol(st);
+  const totD = cups.reduce((s,c)=>s+c.disbursed,0);
+  const totA = cups.reduce((s,c)=>s+c.allocated,0);
+  const outst = totD - totA;
+  const nd    = nextDate(st);
+  const lastCups = cups.slice(-5);
+  const unacct   = cups.filter(c=>c.allocated===0&&c.status!=='CLOSED');
+  const exp = expandedStreams.has(st.id);
+
+  return `
+  <div class="card${blk?' blocked':''}" id="sc-${st.id}">
+    <div class="sc-head" onclick="togStream('${st.id}')">
+      <div class="sc-left">
+        <div class="sc-name-row">
+          <div class="sc-dot" style="background:${c.bg};box-shadow:0 0 8px ${c.bg}55"></div>
+          <div class="sc-name">${esc(st.name)}</div>
+        </div>
+        <div class="sc-meta">${S.currency} ${fmt(st.amount)} · ${freqLabel(st)}${st.endDate?' · Until '+fmtDateShort(st.endDate):''}</div>
+      </div>
+      <div class="sc-badges">
+        ${blk?`<span class="badge b-rd">⊘ Blocked</span>`:''}
+        ${open>0&&!blk?`<span class="badge b-or">${open} Open</span>`:''}
+        ${!open&&cups.length?`<span class="badge b-gn">✓ Clear</span>`:''}
+        ${st.recurring?`<span class="badge b-pu">↻</span>`:`<span class="badge b-dm">Manual</span>`}
+        <span class="sc-chev${exp?' open':''}">⌄</span>
+      </div>
+    </div>
+    <div class="sc-body${exp?' open':''}">
+      ${cups.length>0?`
+        ${cups.length>5?`<div class="cup-count-lbl">Last ${lastCups.length} of ${cups.length} cycles</div>`:''}
+        <div class="cups-scroll">
+          ${lastCups.map((cup,i)=>`
+            <div class="cup-item">
+              ${renderCup(cup)}
+              ${i<lastCups.length-1?'<span class="cup-arrow">→</span>':''}
+            </div>`).join('')}
+        </div>`:`<div style="font-size:11px;color:var(--mut);margin-bottom:8px">No disbursements yet</div>`}
+      ${blk?`<div class="info-box blk-box">⊘ <strong>Stream blocked</strong> — ${open} open cycles. Log expenses to reconcile.</div>`:''}
+      ${unacct.length&&!blk?`<div class="pend-box info-box"><div class="pend-ttl">⚠ UNACCOUNTED (${unacct.length})</div>${unacct.map(c=>`<div class="pend-item">${fmtDate(c.date)} — ${S.currency} ${c.disbursed} unaccounted</div>`).join('')}</div>`:''}
+      ${nd&&!blk?`<div class="info-box next-box"><div class="next-lbl">Next disbursement</div><div class="next-dt">◎ ${fmtDate(nd)}</div></div>`:''}
+      ${outst>0?`<div class="chips"><span class="chip" style="background:rgba(255,107,53,.1);color:var(--ora);border:1px solid rgba(255,107,53,.2)">${S.currency} ${fmt(outst)} outstanding</span><span class="chip" style="background:rgba(0,229,255,.08);color:var(--cyan);border:1px solid rgba(0,229,255,.2)">${S.currency} ${fmt(totA)} allocated</span></div>`:''}
+      <div class="sc-actions">
+        <button class="sa-btn sa-exp" onclick="openExpenseFor('${st.id}')">🧾 Log Expense</button>
+        ${!st.recurring?`<button class="sa-btn sa-dis" onclick="openManualDisb('${st.id}')">+ Disburse</button>`:''}
+        <button class="sa-btn sa-edt" onclick="openModal('edit-stream','${st.id}')">✎ Edit</button>
+        <button class="sa-btn sa-del" onclick="confirmDelete('${st.id}')">🗑 Delete</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderCup(cup) {
+  const pct   = cup.disbursed>0?(cup.allocated/cup.disbursed)*100:0;
+  const isCl  = cup.status==='CLOSED';
+  const isEmpty = cup.allocated===0;
+  const fillClass = isCl?'f-closed':isEmpty?'f-empty':'f-open';
+  const bodyClass = isCl?'closed':isEmpty?'':'open-c';
+  const rimClass  = isCl?'r-closed':isEmpty?'':'r-open';
+  const stClass   = isCl?'cs-cl':isEmpty?'cs-wt':'cs-op';
+  const stLabel   = isCl?'DONE':isEmpty?'WAIT':'OPEN';
+  return `
+  <div class="cup-wrap">
+    <div class="cup-body ${bodyClass}">
+      ${[25,50,75].map(l=>`<div class="cup-grid-line" style="top:${100-l}%"></div>`).join('')}
+      <div class="cup-fill ${fillClass}" style="height:${pct}%">${pct>5?'<div class="cup-wave"></div>':''}</div>
+      ${isCl?'<div class="cup-lock">🔒</div>':''}
+      ${!isCl&&pct>8?`<div class="cup-pct">${Math.round(pct)}%</div>`:''}
+    </div>
+    <div class="cup-rim ${rimClass}"></div>
+    <div class="cup-date">${fmtDateShort(cup.date)}</div>
+    <div class="cup-alloc">${fmt(cup.allocated)}/${cup.disbursed}</div>
+    <div class="cup-status ${stClass}">${stLabel}</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// RENDER — EXPENSES
+// ═══════════════════════════════════════════
+function renderExpenses() {
+  const sorted = [...S.expenses].sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  if (!sorted.length) {
+    document.getElementById('expenses-content').innerHTML = `<div class="empty"><div class="empty-ic">🧾</div><div class="empty-ttl">No expenses yet</div><div class="empty-tx">Tap + to log an expense against any stream.</div></div>`;
+    return;
+  }
+  let h = `<div style="font-size:10px;color:var(--mut);margin-bottom:10px;font-family:var(--mono)">${sorted.length} expenses · ${S.currency} ${fmt(sorted.reduce((s,e)=>s+e.amount,0))} total</div>`;
+  sorted.forEach(e => {
+    const st  = S.streams.find(s=>s.id===e.streamId);
+    const sc  = st ? getCol(st) : STREAM_COLORS[0];
+    const cat = getCat(e.cat||'Other');
+    h += `
+    <div class="exp-item">
+      <div class="exp-top">
+        <div style="min-width:0;flex:1">
+          <div class="exp-date">${fmtDate(e.date)}</div>
+          <span class="exp-cat" style="background:${cat.color}22;color:${cat.color};border:1px solid ${cat.color}44">${cat.icon} ${cat.name}</span>
+          ${st?`<div class="exp-stream" style="color:${sc.bg}">◎ ${esc(st.name)}</div>`:''}
+          ${e.note?`<div class="exp-note">${esc(e.note)}</div>`:''}
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:6px;flex-shrink:0">
+          <div class="exp-amt">${S.currency} ${fmt(e.amount)}</div>
+          <button class="exp-del" onclick="deleteExpense('${e.id}')">✕</button>
+        </div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('expenses-content').innerHTML = h;
+}
+
+// ═══════════════════════════════════════════
+// RENDER — SCHEDULE
+// ═══════════════════════════════════════════
+function renderSchedule() {
+  const recurring = S.streams.filter(s=>s.recurring);
+  if (!recurring.length) {
+    document.getElementById('schedule-content').innerHTML = `<div class="empty"><div class="empty-ic">📅</div><div class="empty-ttl">No recurring streams</div><div class="empty-tx">Create a recurring stream to see the 14-day disbursement schedule here.</div></div>`;
+    return;
+  }
+  let h = `<div class="sec-lbl">◎ Upcoming 14 Days</div>`;
+  let any = false;
+  const today = todayStr();
+  for (let i=0; i<14; i++) {
+    const d = new Date(); d.setDate(d.getDate()+i);
+    const ds = d.toISOString().split('T')[0];
+    const hits = recurring.filter(s=>getDates(s).includes(ds));
+    if (!hits.length) continue;
+    any = true;
+    const isToday = ds===today;
+    h += `<div class="sched-day"><div class="sched-day-lbl${isToday?' today':''}">${isToday?'◎ TODAY — ':''}${fmtDate(ds)}</div>`;
+    hits.forEach(st => {
+      const cups = engine(st); const blk = isBlocked(cups); const c = getCol(st);
+      h += `<div class="sched-item" style="border-color:${blk?'rgba(255,68,68,.2)':c.bg+'22'}">
+        <div>
+          <div style="display:flex;align-items:center;gap:7px"><div class="sc-dot" style="background:${c.bg};width:7px;height:7px"></div><span class="sched-name">${esc(st.name)}</span></div>
+          <div class="sched-sub">${freqLabel(st)} · ${S.currency} ${fmt(st.amount)}</div>
+        </div>
+        ${blk?`<span class="badge b-rd">⊘ Blocked</span>`:`<span style="font-family:var(--mono);font-size:13px;font-weight:700;color:${c.bg}">${S.currency} ${fmt(st.amount)}</span>`}
+      </div>`;
+    });
+    h += `</div>`;
+  }
+  if (!any) h += `<div class="empty"><div class="empty-ic">📅</div><div class="empty-ttl">Clear schedule</div><div class="empty-tx">No disbursements due in the next 14 days.</div></div>`;
+  document.getElementById('schedule-content').innerHTML = h;
+}
+
+// ═══════════════════════════════════════════
+// RENDER — INSIGHTS
+// ═══════════════════════════════════════════
+function renderInsights() {
+  const bd    = getCatBreakdown();
+  const total = getTotalSpent();
+  const bf    = getBlockingFreq();
+  const recs  = buildRecs();
+
+  if (!total) {
+    document.getElementById('insights-content').innerHTML = `<div class="empty"><div class="empty-ic">📊</div><div class="empty-ttl">No data yet</div><div class="empty-tx">Log expenses to see your spending breakdown, charts, blocking frequency, and personalised recommendations here.</div></div>`;
+    return;
+  }
+
+  let h = '';
+
+  // DONUT
+  h += `<div class="ins-card"><div class="ins-ttl">◎ Spending Breakdown</div>`;
+  const r=40,circ=2*Math.PI*r;
+  let offset=0;
+  const top6 = bd.slice(0,6);
+  const othVal = bd.slice(6).reduce((s,[,v])=>s+v,0);
+  const dBd = [...top6, ...(othVal>0?[['Other',othVal]]:[])];
+  let svgCircles='';
+  dBd.forEach(([name,val])=>{
+    const pct=val/total; const dash=pct*circ; const c=getCat(name);
+    svgCircles+=`<circle cx="55" cy="55" r="40" fill="none" stroke="${c.color}" stroke-width="15"
+      stroke-dasharray="${dash} ${circ-dash}" stroke-dashoffset="${-(offset-circ/4)}"
+      transform="rotate(-90 55 55)"/>`;
+    offset+=dash;
+  });
+  h += `<div class="donut-wrap">
+    <svg width="110" height="110" viewBox="0 0 110 110" flex-shrink:0>
+      <circle cx="55" cy="55" r="40" fill="none" stroke="#0a1e2a" stroke-width="15"/>
+      ${svgCircles}
+      <text x="55" y="49" text-anchor="middle" fill="#e0f7ff" font-size="10" font-family="monospace" font-weight="bold">${S.currency}</text>
+      <text x="55" y="63" text-anchor="middle" fill="#e0f7ff" font-size="10" font-family="monospace" font-weight="bold">${fmtShort(total)}</text>
+    </svg>
+    <div class="donut-legend">
+      ${dBd.slice(0,6).map(([name,val])=>{const c=getCat(name);const pct=Math.round((val/total)*100);return`<div class="leg-row"><div class="leg-dot" style="background:${c.color}"></div><div class="leg-lbl">${c.icon} ${name}</div><div class="leg-pct">${pct}%</div></div>`;}).join('')}
+    </div>
+  </div>`;
+
+  if (bd.length) {
+    const [name,val]=bd[0]; const c=getCat(name);
+    h+=`<div class="top-cat-box" style="background:${c.color}18;border:1px solid ${c.color}33">
+      <div class="top-cat-ico">${c.icon}</div>
+      <div><div class="top-cat-lbl" style="color:${c.color}">Biggest expense</div>
+      <div class="top-cat-val">${name} — ${S.currency} ${fmt(val)} (${Math.round((val/total)*100)}%)</div></div>
+    </div>`;
+  }
+  h += `</div>`;
+
+  // BAR CHART
+  h += `<div class="ins-card"><div class="ins-ttl">◎ Category Bar Chart</div>`;
+  const maxV = bd.length?bd[0][1]:1;
+  bd.slice(0,8).forEach(([name,val])=>{
+    const c=getCat(name); const pct=Math.round((val/maxV)*100);
+    h+=`<div class="bar-row"><div class="bar-lbl">${c.icon} ${name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${c.color}">${pct>18?`${S.currency} ${fmt(val)}`:''}</div></div>
+      <div class="bar-amt">${pct<=18?`${S.currency} ${fmt(val)}`:''}</div></div>`;
+  });
+  h += `</div>`;
+
+  // BLOCKING FREQ
+  h += `<div class="ins-card"><div class="ins-ttl">◎ Blocking Frequency</div>`;
+  if (!bf.length) {
+    h += `<div style="font-size:11px;color:var(--mut)">No stream data yet.</div>`;
+  } else {
+    bf.forEach(b=>{
+      const barC = b.pct>50?'var(--red)':b.pct>20?'var(--gold)':'var(--grn)';
+      h+=`<div class="freq-row">
+        <div class="freq-left">
+          <div class="freq-name-row">
+            <div class="sc-dot" style="background:${b.color};width:7px;height:7px"></div>
+            <span style="font-size:12px;color:var(--txt)">${esc(b.name)}</span>
+            ${b.currentlyBlocked?`<span class="badge b-rd" style="font-size:7px;padding:2px 5px;animation:pulse 1.5s infinite">LIVE</span>`:''}
+          </div>
+          <div class="freq-bar"><div class="freq-fill" style="width:${b.pct}%;background:${barC}"></div></div>
+        </div>
+        <div class="freq-right">
+          <div class="freq-pct" style="color:${barC}">${b.pct}%</div>
+          <div class="freq-sub">${b.blockedCount}/${b.totalCups} cycles</div>
+        </div>
+      </div>`;
+    });
+  }
+  h += `</div>`;
+
+  // RECOMMENDATIONS
+  h += `<div class="ins-card"><div class="ins-ttl">◎ Recommendations for Frederick</div>`;
+  const typeMap = {warn:'rc-warn',good:'rc-good',info:'rc-info',blk:'rc-blk'};
+  recs.forEach(r=>{
+    h+=`<div class="rec-card ${typeMap[r.type]||'rc-info'}">
+      <div class="rec-ico">${r.ico}</div>
+      <div class="rec-head">${r.head}</div>
+      <div class="rec-body">${r.body}</div>
+    </div>`;
+  });
+  h += `</div>`;
+
+  document.getElementById('insights-content').innerHTML = h;
+}
+
+// ═══════════════════════════════════════════
+// RENDER — SETTINGS
+// ═══════════════════════════════════════════
+function renderSettings() {
+  const totalD = getTotalDisbursed();
+  const bf = getBlockingFreq();
+  const mostBlocked = bf.length ? bf.sort((a,b)=>b.pct-a.pct)[0] : null;
+  document.getElementById('settings-content').innerHTML = `
+  <div class="set-card">
+    <div class="set-ttl">◎ System Info</div>
+    ${[
+      ['Engine','QWS v4 — FIFO Waterfall'],
+      ['Currency',S.currency],
+      ['Streams',S.streams.length],
+      ['Expenses',S.expenses.length],
+      ['Total Disbursed',S.currency+' '+fmt(totalD)],
+      ['Total Spent',S.currency+' '+fmt(getTotalSpent())],
+      ['Drops (gamification)',S.expenses.length],
+      ['Badge',getCurrentBadge(S.expenses.length).name+' '+getCurrentBadge(S.expenses.length).icon],
+      ['Most Blocked Stream',mostBlocked?`${mostBlocked.name} (${mostBlocked.pct}%)`:'None'],
+      ['3-Cycle Rule','Per Stream · Independent ✓'],
+    ].map(([k,v])=>`<div class="set-row"><span class="set-k">${k}</span><span class="set-v">${v}</span></div>`).join('')}
+  </div>
+
+  <div class="set-card">
+    <div class="set-ttl">◎ Currency</div>
+    <div class="field" style="margin-bottom:10px">
+      <input class="fi" id="set-cur" value="${esc(S.currency)}" placeholder="GHC">
+    </div>
+    <button class="mb mb-pri mb-full" onclick="saveCurrency()">Save Currency</button>
+  </div>
+
+  <div class="set-card">
+    <div class="set-ttl">📊 Excel Integration</div>
+    <p style="font-size:11px;color:var(--dim);line-height:1.7;margin-bottom:12px">Export all data to Excel for analysis. Import expenses from a spreadsheet. Download a template to get started.</p>
+    <div class="xl-btns">
+      <button class="xl-btn xl-exp" onclick="exportToExcel()">📤 Export to Excel</button>
+      <button class="xl-btn xl-tmpl" onclick="downloadTemplate()">📋 Get Template</button>
+    </div>
+    <div class="xl-btns" style="margin-top:8px">
+      <label class="xl-btn xl-imp" style="cursor:pointer">
+        📥 Import from Excel
+        <input type="file" accept=".xlsx,.xls" style="display:none" onchange="importFromExcel(this.files[0])">
+      </label>
+    </div>
+  </div>
+
+  <div class="set-card">
+    <div class="set-ttl">⚡ API Integration</div>
+    <div id="api-status" style="margin-bottom:12px">${S.apiKey
+      ?`<div style="display:flex;gap:8px;align-items:center"><div style="flex:1;padding:9px 12px;background:var(--bg);border:1px solid var(--bdr);border-radius:9px;font-size:11px;color:var(--dim);font-family:var(--mono)">●●●●●●${S.apiKey.slice(-4)}</div><div style="padding:8px 10px;background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.2);border-radius:9px;font-size:9px;color:var(--cyan);font-weight:700;font-family:var(--mono)">● LIVE</div></div>${S.apiEndpoint?`<div style="font-size:9px;color:var(--mut);margin-top:6px;word-break:break-all;font-family:var(--mono)">${esc(S.apiEndpoint)}</div>`:''}`
+      :`<div style="font-size:11px;color:var(--mut)">No API configured</div>`}
+    </div>
+    <button class="mb mb-pri mb-full" onclick="openModal('api')">Configure API Settings</button>
+  </div>
+
+  <div class="dng-card">
+    <div class="dng-ttl">⚠ Danger Zone</div>
+    <button class="mb mb-red mb-full" onclick="openModal('reset')">Reset All Data</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════
+function openModal(type, id) {
+  let h = '';
+
+  if (type === 'new-stream' || type === 'edit-stream') {
+    const ed = type==='edit-stream';
+    const st = ed ? S.streams.find(s=>s.id===id) : null;
+    const v  = st || {name:'',amount:'',recurring:true,freq:'daily',colorIdx:0,startDate:todayStr(),endDate:''};
+    const cols = STREAM_COLORS.map((c,i)=>`<div class="col-dot${(v.colorIdx||0)===i?' sel':''}" style="background:${c.bg}" onclick="pickCol(this,${i})" data-ci="${i}">${(v.colorIdx||0)===i?'✓':''}</div>`).join('');
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">${ed?'Edit Stream':'New Stream'}</div>
+    <div class="field"><label class="fl">Stream Name</label><input class="fi" id="m-nm" placeholder="e.g. Weekly Groceries" value="${esc(v.name||'')}"></div>
+    <div class="field"><label class="fl">Amount (${S.currency})</label><input class="fi" id="m-amt" type="number" inputmode="decimal" placeholder="e.g. 350" value="${v.amount||''}"></div>
+    <div class="m-sec">Colour</div>
+    <div class="col-row" id="col-row">${cols}</div>
+    <div class="m-sec">Schedule</div>
+    <div class="field"><div class="ftog" onclick="togRec()"><span class="ftog-lbl">Recurring disbursement</span><div class="sw${v.recurring?' on':''}" id="rec-sw"><div class="sw-dot"></div></div></div></div>
+    <div id="rec-opts" style="${v.recurring?'':'display:none'}">
+      <div class="field"><label class="fl">Frequency</label>
+        <div class="freq-btns">
+          ${['daily','weekly','monthly'].map(f=>`<div class="freq-btn${v.freq===f?' sel':''}" onclick="pickFreq(this,'${f}')">${f[0].toUpperCase()+f.slice(1)}</div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="field"><label class="fl">Start Date</label><input class="fi" id="m-start" type="date" value="${v.startDate||todayStr()}"></div>
+    <div class="field" id="end-field" style="${v.recurring?'':'display:none'}"><label class="fl">End Date (optional)</label><input class="fi" id="m-end" type="date" value="${v.endDate||''}"></div>
+    <div class="sh-hint" id="sched-hint">◎ Loading preview...</div>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-pur" onclick="saveStream(${ed?`'${id}'`:'null'})">
+        ${ed?'Save Changes':'Create Stream'}
+      </button>
+    </div>`;
+    show(h);
+    setTimeout(updateHint, 60);
+    return;
+  }
+
+  if (type === 'expense') {
+    const st = id ? S.streams.find(s=>s.id===id) : null;
+    const catHtml = CATEGORIES.map(cat=>`
+      <div class="cat-chip" onclick="selCat(this,'${cat.name}')" style="${cat.name==='Other'?`border-color:${cat.color}44;background:${cat.color}18;color:${cat.color}`:''}">
+        ${cat.icon} ${cat.name}
+      </div>`).join('');
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">Log Expense</div>
+    ${st?`<div style="display:flex;align-items:center;gap:7px;margin-bottom:14px"><div class="sc-dot" style="background:${getCol(st).bg}"></div><span style="font-size:13px;color:var(--dim)">${esc(st.name)}</span></div>`:''}
+    <input type="hidden" id="m-es" value="${id||''}">
+    <input type="hidden" id="m-cat-val" value="Other">
+    <div class="field"><label class="fl">Amount (${S.currency})</label><input class="fi" id="m-ea" type="number" inputmode="decimal" placeholder="0.00" autofocus></div>
+    <div class="field"><label class="fl">Date</label><input class="fi" id="m-edate" type="date" value="${todayStr()}"></div>
+    <div class="field"><label class="fl">Category</label><div class="cat-scroll" id="cat-scroll">${catHtml}</div></div>
+    <div class="field"><label class="fl">Note (optional)</label><input class="fi" id="m-note" placeholder="What was this for?"></div>
+    <div class="sh-hint">◎ FIFO ENGINE: Fills oldest open cup first. Category builds your spending profile.</div>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-ora" onclick="saveExpense()">Log Expense</button>
+    </div>`;
+    show(h);
+    return;
+  }
+
+  if (type === 'pick-stream') {
+    if (!S.streams.length) { toast('Create a stream first','er'); return; }
+    h = `<div class="sh-handle"></div><div class="sh-ttl">Log Expense — Pick Stream</div>`;
+    S.streams.forEach(s => {
+      const c = getCol(s);
+      h += `<div onclick="openExpenseFor('${s.id}')" style="background:var(--sur2);border:1px solid ${c.bg}22;border-radius:11px;padding:13px;margin-bottom:9px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:border-color .2s" onmouseover="this.style.borderColor='${c.bg}66'" onmouseout="this.style.borderColor='${c.bg}22'">
+        <div class="sc-dot" style="background:${c.bg}"></div>
+        <div><div style="font-size:14px;font-weight:600;color:var(--txt)">${esc(s.name)}</div>
+        <div style="font-size:10px;color:var(--dim);font-family:var(--mono)">${S.currency} ${fmt(s.amount)} · ${freqLabel(s)}</div></div>
+      </div>`;
+    });
+    h += `<button class="mb mb-can mb-full" onclick="closeModal()">Cancel</button>`;
+    show(h);
+    return;
+  }
+
+  if (type === 'manual-disb') {
+    const st = S.streams.find(s=>s.id===id);
+    const cups = engine(st); const blk = isBlocked(cups);
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">Manual Disbursement</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+      <div class="sc-dot" style="background:${getCol(st).bg}"></div>
+      <span style="font-size:13px;color:var(--dim)">${esc(st.name)}</span>
+    </div>
+    ${blk?`<div class="info-box blk-box" style="margin-bottom:14px">⊘ Stream blocked. Log expenses first to unlock.</div>`:''}
+    <input type="hidden" id="m-ds" value="${id}">
+    <div class="field"><label class="fl">Amount (${S.currency})</label><input class="fi" id="m-da" type="number" inputmode="decimal" value="${st.amount}"${blk?' disabled':''}></div>
+    <div class="field"><label class="fl">Date</label><input class="fi" id="m-dd" type="date" value="${todayStr()}"${blk?' disabled':''}></div>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-pri" onclick="doManualDisb()"${blk?' disabled style="opacity:.4"':''}>Disburse</button>
+    </div>`;
+    show(h);
+    return;
+  }
+
+  if (type === 'confirm-delete') {
+    const st = S.streams.find(s=>s.id===id);
+    const c  = st ? getCol(st) : STREAM_COLORS[0];
+    const expCount = S.expenses.filter(e=>e.streamId===id).length;
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">Delete Stream?</div>
+    <div class="confirm-box">
+      <div class="sc-dot" style="background:${c.bg};width:10px;height:10px"></div>
+      <span style="font-size:14px;font-weight:600;color:var(--txt)">${st?esc(st.name):'this stream'}</span>
+    </div>
+    <p class="confirm-warn">This will permanently delete the stream${expCount>0?` and all ${expCount} associated expense${expCount!==1?'s':''}`:''}.  This cannot be undone.</p>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-red" onclick="doDeleteStream('${id}')">Delete Stream</button>
+    </div>`;
+    show(h);
+    return;
+  }
+
+  if (type === 'set-balance') {
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">Set Account Balance</div>
+    <div class="sh-desc">Enter the total funds available for disbursement. Tracks how well you stay within budget.</div>
+    <div class="field"><label class="fl">Total Balance (${S.currency})</label><input class="fi" id="m-bal" type="number" inputmode="decimal" placeholder="e.g. 5000" value="${S.accountBalance||''}" autofocus></div>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-pri" onclick="saveBalance()">Save Balance</button>
+    </div>`;
+    show(h);
+    return;
+  }
+
+  if (type === 'api') {
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">⚡ API Settings</div>
+    <div class="sh-hint">Connect Paystack, Flutterwave, or any payment API. Fully optional.</div>
+    <div class="field"><label class="fl">API Endpoint URL</label><input class="fi" id="m-api-url" placeholder="https://api.paystack.co/transfer" value="${esc(S.apiEndpoint||'')}"></div>
+    <div class="field"><label class="fl">API Key / Bearer Token</label><input class="fi" id="m-api-key" type="password" placeholder="sk_live_..." value="${esc(S.apiKey||'')}"></div>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-pri" onclick="saveAPI()">Save</button>
+    </div>`;
+    show(h);
+    return;
+  }
+
+  if (type === 'reset') {
+    h = `<div class="sh-handle"></div>
+    <div class="sh-ttl">⚠ Reset All Data</div>
+    <p class="confirm-warn">Permanently deletes all streams, expenses, and settings. This cannot be undone.</p>
+    <div class="m-acts">
+      <button class="mb mb-can" onclick="closeModal()">Cancel</button>
+      <button class="mb mb-red" onclick="doReset()">Reset Everything</button>
+    </div>`;
+    show(h);
+    return;
+  }
+}
+
+function show(h) { document.getElementById('sheet').innerHTML=h; document.getElementById('overlay').classList.add('open'); }
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+function overlayClick(e) { if(e.target===document.getElementById('overlay')) closeModal(); }
+
+// ═══════════════════════════════════════════
+// MODAL HELPERS
+// ═══════════════════════════════════════════
+function togRec() {
+  const sw = document.getElementById('rec-sw'); sw.classList.toggle('on');
+  const on = sw.classList.contains('on');
+  document.getElementById('rec-opts').style.display  = on?'':'none';
+  document.getElementById('end-field').style.display = on?'':'none';
+  updateHint();
+}
+function pickFreq(el, f) {
+  document.querySelectorAll('.freq-btn').forEach(b=>b.classList.remove('sel'));
+  el.classList.add('sel'); updateHint();
+}
+function pickCol(el, idx) {
+  document.querySelectorAll('.col-dot').forEach(d=>{d.classList.remove('sel');d.textContent='';});
+  el.classList.add('sel'); el.textContent='✓';
+}
+function updateHint() {
+  const h = document.getElementById('sched-hint'); if(!h) return;
+  const rec = document.getElementById('rec-sw')?.classList.contains('on');
+  if (!rec) { h.textContent='◎ Manual stream — you disburse whenever you choose.'; return; }
+  const freq  = document.querySelector('.freq-btn.sel')?.dataset?.f || document.querySelector('.freq-btn.sel')?.textContent?.toLowerCase() || 'daily';
+  const start = document.getElementById('m-start')?.value;
+  const end   = document.getElementById('m-end')?.value;
+  let d='◎ ';
+  if      (freq.includes('daily'))   d+='Disburses every day';
+  else if (freq.includes('week'))    d+='Disburses once a week';
+  else if (freq.includes('month'))   d+='Disburses once a month';
+  if (start) d+=` from ${fmtDate(start)}`;
+  if (end)   d+=` until ${fmtDate(end)}`;
+  d+='. Each occurrence creates a cup. FIFO fills oldest first.';
+  h.textContent=d;
+}
+function selCat(el, name) {
+  document.querySelectorAll('.cat-chip').forEach(c=>{
+    const cat=CATEGORIES.find(x=>el.textContent.includes(x.name));
+    c.style.borderColor=''; c.style.background=''; c.style.color=''; c.style.fontWeight='';
+  });
+  document.getElementById('m-cat-val').value = name;
+  const cat = getCat(name);
+  el.style.borderColor = cat.color+'66';
+  el.style.background  = cat.color+'22';
+  el.style.color       = cat.color;
+  el.style.fontWeight  = '700';
+}
+
+// ═══════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════
+function saveStream(editId) {
+  const name   = document.getElementById('m-nm')?.value?.trim();
+  const amount = parseFloat(document.getElementById('m-amt')?.value);
+  const rec    = document.getElementById('rec-sw')?.classList.contains('on');
+  const freq   = (document.querySelector('.freq-btn.sel')?.textContent||'Daily').toLowerCase();
+  const start  = document.getElementById('m-start')?.value || todayStr();
+  const end    = document.getElementById('m-end')?.value   || '';
+  const ci     = parseInt(document.querySelector('.col-dot.sel')?.dataset?.ci||'0');
+  if (!name)              return toast('Enter a stream name','er');
+  if (!amount||amount<=0) return toast('Enter a valid amount','er');
+  const data = {name,amount,recurring:rec,freq,colorIdx:ci,startDate:start,endDate:end};
+  if (editId) {
+    const i = S.streams.findIndex(s=>s.id===editId);
+    if (i>=0) S.streams[i] = {...S.streams[i],...data};
+    toast('✓ Stream updated','ok');
+  } else {
+    S.streams.push({id:uid(),...data,manualDates:[]});
+    toast('✓ Stream created','ok');
+  }
+  save(); closeModal(); render();
+}
+
+function openExpenseFor(sid) {
+  closeModal();
+  setTimeout(()=>openModal('expense',sid),80);
+}
+
+function saveExpense() {
+  const sid  = document.getElementById('m-es')?.value;
+  const amt  = parseFloat(document.getElementById('m-ea')?.value);
+  const date = document.getElementById('m-edate')?.value || todayStr();
+  const cat  = document.getElementById('m-cat-val')?.value || 'Other';
+  const note = document.getElementById('m-note')?.value?.trim() || '';
+  if (!amt||amt<=0) return toast('Enter a valid amount','er');
+  if (!sid) return toast('No stream selected','er');
+  S.expenses.push({id:uid(),streamId:sid,amount:amt,date,cat,note,ts:new Date(date+'T12:00:00').toISOString()});
+  save(); closeModal(); render();
+  toast(`✓ ${S.currency} ${fmt(amt)} logged`,'ok');
+}
+
+function openManualDisb(sid) { openModal('manual-disb',sid); }
+function doManualDisb() {
+  const sid  = document.getElementById('m-ds')?.value;
+  const amt  = parseFloat(document.getElementById('m-da')?.value);
+  const date = document.getElementById('m-dd')?.value || todayStr();
+  const st   = S.streams.find(s=>s.id===sid);
+  if (!st) return;
+  if (isBlocked(engine(st))) return toast('Stream is blocked','er');
+  if (!amt||amt<=0) return toast('Enter valid amount','er');
+  st.manualDates = st.manualDates||[];
+  st.manualDates.push(date);
+  st.manualDates.sort();
+  save(); closeModal(); render();
+  toast(`✓ Disbursed ${S.currency} ${fmt(amt)}`,'ok');
+}
+
+function openExpenseFor(sid) {
+  closeModal();
+  setTimeout(()=>openModal('expense',sid),80);
+}
+
+function confirmDelete(id) { openModal('confirm-delete',id); }
+function doDeleteStream(id) {
+  S.streams  = S.streams.filter(s=>s.id!==id);   // ✅ new array
+  S.expenses = S.expenses.filter(e=>e.streamId!==id); // ✅ new array
+  expandedStreams.delete(id);
+  save(); closeModal(); render();
+  toast('Stream deleted','wa');
+}
+
+function deleteExpense(id) {
+  S.expenses = S.expenses.filter(e=>e.id!==id); // ✅ new array
+  save(); render();
+  toast('Expense removed','wa');
+}
+
+function saveBalance() {
+  const bal = parseFloat(document.getElementById('m-bal')?.value);
+  if (isNaN(bal)||bal<0) return toast('Enter valid amount','er');
+  S.accountBalance = bal;
+  save(); closeModal(); render();
+  toast('✓ Balance saved','ok');
+}
+
+function saveCurrency() {
+  const v = document.getElementById('set-cur')?.value?.trim().toUpperCase();
+  if (!v) return;
+  S.currency = v;
+  save(); render();
+  toast('✓ Currency saved','ok');
+}
+
+function saveAPI() {
+  S.apiKey      = document.getElementById('m-api-key')?.value||'';
+  S.apiEndpoint = document.getElementById('m-api-url')?.value||'';
+  save(); closeModal(); renderSettings();
+  toast('✓ API settings saved','ok');
+}
+
+function doReset() {
+  S = {streams:[],expenses:[],currency:'GHC',accountBalance:0,apiKey:'',apiEndpoint:''};
+  expandedStreams.clear();
+  save(); closeModal(); render();
+  toast('System reset','wa');
+}
+
+function togStream(id) {
+  if (expandedStreams.has(id)) expandedStreams.delete(id);
+  else expandedStreams.add(id);
+  renderStreams();
+  renderHdr();
+}
+
+// ═══════════════════════════════════════════
+// TABS & NAVIGATION
+// ═══════════════════════════════════════════
+function goTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id==='pg-'+name));
+  if (name==='expenses') renderExpenses();
+  if (name==='schedule') renderSchedule();
+  if (name==='insights') renderInsights();
+  if (name==='settings') renderSettings();
+}
+
+function fabAction() {
+  if (activeTab==='expenses') openModal('pick-stream');
+  else openModal('new-stream');
+}
+
+// ═══════════════════════════════════════════
+// RENDER & HEADER
+// ═══════════════════════════════════════════
+function renderHdr() {
+  const blk = S.streams.filter(s=>isBlocked(engine(s))).length;
+  document.getElementById('hdr-right').innerHTML = blk
+    ? `<span class="badge b-rd">⊘ ${blk} Blocked</span>`
+    : '';
+}
+
+function render() {
+  renderHdr();
+  renderStreams();
+  if (activeTab==='expenses') renderExpenses();
+  if (activeTab==='schedule') renderSchedule();
+  if (activeTab==='insights') renderInsights();
+  if (activeTab==='settings') renderSettings();
+}
+
+// ═══════════════════════════════════════════
+// UTILITY
+// ═══════════════════════════════════════════
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function toast(msg, type='ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast t-${type}`;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.style.display='none', 3000);
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+load();
+render();
+setInterval(()=>{ render(); }, 60000);
+</script>
+</body>
+</html>
